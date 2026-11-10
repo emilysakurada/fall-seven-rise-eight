@@ -1,0 +1,336 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace FallSevenRiseEight.EditorTools
+{
+    /// <summary>
+    /// Menu: Fall Seven ▸ Build Vertical Slice Scene.
+    /// Builds the first playable test from the approved sprites: start ground → repairable rope bridge → far ground,
+    /// with the daruma, fall zones, a respawn point, camera follow, parallax backdrop and the fall HUD.
+    /// Safe to run again — it rebuilds the scene from scratch.
+    /// </summary>
+    public static class VerticalSliceBuilder
+    {
+        const string Root = "Assets/FallSevenRiseEight/";
+        const string Art = Root + "Art/";
+        const string ScenePath = Root + "Scenes/VerticalSlice.unity";
+
+        // sorting orders (one sorting layer for the slice; maps to Frame 07's layer list)
+        const int BgFar = -30, BgHaze = -20, Hazard = -5, Gameplay = 0, Fx = 5, Player = 10;
+
+        [MenuItem("Fall Seven/Build Vertical Slice Scene")]
+        public static void Build()
+        {
+            AssetDatabase.ImportAsset(Root + "Art", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
+
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // ---------- level layout (units; walk surface is y = 0) ----------
+            float groundAStart = -8f;            // left cap position
+            int groundAMiddles = 5;
+            BuildGround("Ground_A", groundAStart, groundAMiddles);                          // right edge ≈ 5.9
+            float bridgeX = 5.75f;
+            BuildBridge(bridgeX);
+            float groundBStart = bridgeX + 6.5f;
+            float groundBEnd = BuildGround("Ground_B", groundBStart, 6);
+
+            // ---------- player ----------
+            var player = BuildPlayer(new Vector3(-5f, 0.05f, 0f));
+
+            // respawn point just before the bridge, plus a level-wide safety net below everything
+            var rp = new GameObject("RespawnPoint_BeforeBridge");
+            rp.transform.position = new Vector3(3f, 0.05f, 0f);
+            var rpBox = rp.AddComponent<BoxCollider2D>(); rpBox.isTrigger = true; rpBox.size = new Vector2(0.6f, 4f); rpBox.offset = new Vector2(0f, 1.5f);
+            rp.AddComponent<RespawnPoint>();
+
+            var net = new GameObject("FallZone_SafetyNet");
+            net.transform.position = new Vector3((groundAStart + groundBEnd) / 2f, -7.5f, 0f);
+            var netBox = net.AddComponent<BoxCollider2D>(); netBox.isTrigger = true; netBox.size = new Vector2(groundBEnd - groundAStart + 20f, 2f);
+            net.AddComponent<FallZone>();
+
+            new GameObject("GameState").AddComponent<GameState>();
+
+            // ---------- camera & backdrop ----------
+            float half = 9.6f;                                   // half view width at ortho 5.4, 16:9
+            float minX = groundAStart + 0.1f + half, maxX = groundBEnd - half;
+            var camGO = new GameObject("Main Camera");
+            camGO.tag = "MainCamera";
+            var cam = camGO.AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = 5.4f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color32(0xA9, 0xD4, 0xE4, 0xFF);
+            camGO.transform.position = new Vector3(minX, 2.2f, -10f);
+            camGO.AddComponent<CameraFollow2D>().Configure(player.transform, minX, maxX, 2.2f);
+
+            var bg = LoadSprite("Backgrounds/bg_far_temp_painted.png");
+            if (bg != null)
+            {
+                var b = NewSprite("BG_Far (temporary painted backdrop)", bg, BgFar);
+                b.transform.position = new Vector3(minX, 2.2f, 0f);
+                b.transform.localScale = Vector3.one * 1.3f;
+                b.AddComponent<ParallaxLayer>().Configure(0.1f);
+            }
+            var haze = LoadSprite("Backgrounds/bg_haze_gradient.png");
+            if (haze != null)
+            {
+                var h = NewSprite("Haze (camera child)", haze, BgHaze);
+                h.transform.SetParent(camGO.transform, false);
+                h.transform.localPosition = new Vector3(0f, 0f, 10f);
+                h.transform.localScale = new Vector3(62f, 2.2f, 1f);
+                h.GetComponent<SpriteRenderer>().color = new Color(1f, 1f, 1f, 0.5f);
+            }
+
+            BuildHUD();
+
+            System.IO.Directory.CreateDirectory(Root + "Scenes");
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AddToBuildSettings(ScenePath);
+            Selection.activeGameObject = player;
+            Debug.Log("Fall Seven: vertical slice built at " + ScenePath + ". Press Play to test.");
+        }
+
+        // ---------------------------------------------------------------- level pieces
+        static float BuildGround(string name, float startX, int middles)
+        {
+            var root = new GameObject(name);
+            var capL = LoadSprite("Terrain/spr_plat_stone_cap_l.png");
+            var midA = LoadSprite("Terrain/spr_plat_stone_mid_a.png");
+            var midB = LoadSprite("Terrain/spr_plat_stone_mid_b.png");
+            var capR = LoadSprite("Terrain/spr_plat_stone_cap_r.png");
+            float x = startX;
+            Place(root, "CapL", capL, x); x += 2f;
+            for (int i = 0; i < middles; i++) { Place(root, "Mid" + i, i % 2 == 0 ? midA : midB, x); x += 2f; }
+            Place(root, "CapR", capR, x); x += 2f;
+
+            // one collider for the whole run of modules (no seams to snag on)
+            float left = startX + 0.1f, right = x - 0.1f;          // caps have a 10 px margin
+            var box = root.AddComponent<BoxCollider2D>();
+            box.size = new Vector2(right - left, 3.42f);
+            box.offset = new Vector2((left + right) / 2f, -1.71f);
+            return right;
+        }
+
+        static void Place(GameObject parent, string name, Sprite s, float x)
+        {
+            var go = NewSprite(name, s, Gameplay);
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = new Vector3(x, 0f, 0f);
+        }
+
+        static GameObject BuildBridge(float x)
+        {
+            var root = new GameObject("Bridge_Repairable");
+            root.transform.position = new Vector3(x, 0f, 0f);
+
+            var original = NewSprite("State_Original", LoadSprite("Obstacles/spr_obs_bridge_original.png"), Gameplay);
+            original.transform.SetParent(root.transform, false);
+            AddDeck(original, 0f, 2.106f);          // planks 0–3
+            AddDeck(original, 3.484f, 6.65f);       // planks 7–11 (+ overlap onto the far ground)
+
+            var repaired = NewSprite("State_Repaired", LoadSprite("Obstacles/spr_obs_bridge_repaired.png"), Gameplay);
+            repaired.transform.SetParent(root.transform, false);
+            AddDeck(repaired, 0f, 6.65f);           // full deck
+
+            var glowGO = NewSprite("RepairGlow", LoadSprite("FX/fx_repair_glow.png"), Fx);
+            glowGO.transform.SetParent(root.transform, false);
+            glowGO.transform.localPosition = new Vector3(2.8f, 0.1f, 0f);
+            glowGO.GetComponent<SpriteRenderer>().color = new Color(1f, 1f, 1f, 0f);
+            var glow = glowGO.AddComponent<GlowPulse>();
+            var so = new SerializedObject(glow); so.FindProperty("baseScale").floatValue = 1.6f; so.ApplyModifiedPropertiesWithoutUndo();
+
+            var obstacle = root.AddComponent<RepairableObstacle>();
+            obstacle.Configure(original, repaired, glow);
+
+            // the gap's fall zone credits falls to this bridge
+            var zone = new GameObject("FallZone_BridgeGap");
+            zone.transform.SetParent(root.transform, false);
+            zone.transform.localPosition = new Vector3(2.8f, -3f, 0f);
+            var zb = zone.AddComponent<BoxCollider2D>(); zb.isTrigger = true; zb.size = new Vector2(2.2f, 2f);
+            zone.AddComponent<FallZone>().Configure(obstacle);
+
+            // dark mist under the bridge so the gap reads as dangerous
+            var pit = LoadSprite("Terrain/spr_haz_pitshade.png");
+            if (pit != null)
+            {
+                var p = NewSprite("PitShade", pit, Hazard);
+                p.transform.SetParent(root.transform, false);
+                p.transform.localPosition = new Vector3(3.25f, -7f, 0f);
+                var sr = p.GetComponent<SpriteRenderer>();
+                sr.drawMode = SpriteDrawMode.Sliced;
+                sr.size = new Vector2(6.4f, 6.8f);
+            }
+            return root;
+        }
+
+        /// <summary>Edge collider that follows the plank tops (the rope deck sags in the middle).</summary>
+        static void AddDeck(GameObject state, float fromX, float toX)
+        {
+            var edge = state.AddComponent<EdgeCollider2D>();
+            var pts = new System.Collections.Generic.List<Vector2>();
+            for (float x = fromX; x < toX; x += 0.25f) pts.Add(new Vector2(x, DeckY(x)));
+            pts.Add(new Vector2(toX, DeckY(toX)));
+            edge.points = pts.ToArray();
+            edge.edgeRadius = 0.04f;
+        }
+
+        // matches the sprite: plank top = 64 + 40·t(1−t) Figma units, ×1.3 scale, 100 PPU
+        static float DeckY(float x)
+        {
+            float sx = x * 100f / 1.3f;
+            float t = Mathf.Clamp01((sx - 24f) / 452f);
+            return -(40f * t * (1f - t)) * 1.3f / 100f;
+        }
+
+        static GameObject BuildPlayer(Vector3 pos)
+        {
+            var root = new GameObject("Daruma");
+            root.transform.position = pos;
+            var rb = root.AddComponent<Rigidbody2D>();
+            rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            rb.freezeRotation = true;
+            var capsule = root.AddComponent<CapsuleCollider2D>();
+            capsule.direction = CapsuleDirection2D.Vertical;
+            capsule.size = new Vector2(0.95f, 1.15f);
+            capsule.offset = new Vector2(0f, 0.63f);
+            capsule.sharedMaterial = NoFriction();
+
+            var visualGO = new GameObject("Visual");
+            visualGO.transform.SetParent(root.transform, false);
+            var body = NewSprite("Body", LoadSprite("Character/spr_char_daruma_body_3q.png"), Player);
+            body.transform.SetParent(visualGO.transform, false);
+            var face = NewSprite("Face", LoadSprite("Character/spr_char_daruma_face_3q_idle.png"), Player + 1);
+            face.transform.SetParent(visualGO.transform, false);
+
+            var visual = visualGO.AddComponent<DarumaVisual>();
+            visual.Configure(face.GetComponent<SpriteRenderer>(),
+                LoadSprite("Character/spr_char_daruma_face_3q_idle.png"),
+                LoadSprite("Character/spr_char_daruma_face_3q_jump.png"),
+                LoadSprite("Character/spr_char_daruma_face_3q_fall.png"),
+                LoadSprite("Character/spr_char_daruma_face_3q_happy.png"));
+            root.AddComponent<PlayerController>().Configure(visual);
+            return root;
+        }
+
+        static PhysicsMaterial2D NoFriction()
+        {
+            string path = Root + "Physics/NoFriction.physicsMaterial2D";
+            var m = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(path);
+            if (m != null) return m;
+            System.IO.Directory.CreateDirectory(Root + "Physics");
+            m = new PhysicsMaterial2D("NoFriction") { friction = 0f, bounciness = 0f };
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        // ---------------------------------------------------------------- HUD
+        static void BuildHUD()
+        {
+            var canvasGO = new GameObject("HUD");
+            var canvas = canvasGO.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGO.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            var panel = UIImage(canvasGO.transform, "FallCounter", LoadSprite("UI/ui_panel_hud.png"), new Vector2(40, -36), new Vector2(372, 96));
+            panel.type = Image.Type.Sliced;
+
+            UIImage(panel.transform, "Icon_Body", LoadSprite("Character/spr_char_daruma_body_3q.png"), new Vector2(20, -17), new Vector2(58, 62));
+            UIImage(panel.transform, "Icon_Face", LoadSprite("Character/spr_char_daruma_face_3q_idle.png"), new Vector2(20, -17), new Vector2(58, 62));
+
+            var textGO = new GameObject("Count", typeof(RectTransform));
+            textGO.transform.SetParent(panel.transform, false);
+            var text = textGO.AddComponent<Text>();
+            text.font = BuiltinFont();
+            text.fontSize = 34; text.fontStyle = FontStyle.Bold;
+            text.color = new Color32(0xF7, 0xEB, 0xD5, 0xFF);
+            text.text = "× 0";
+            SetRect(textGO.GetComponent<RectTransform>(), new Vector2(92, -6), new Vector2(170, 50));
+
+            var pipEmpty = LoadSprite("UI/ui_pip_empty.png");
+            var pipFilled = LoadSprite("UI/ui_pip_filled.png");
+            var pips = new Image[GameState.LuckyFalls];
+            for (int i = 0; i < pips.Length; i++)
+                pips[i] = UIImage(panel.transform, "Pip" + (i + 1), pipEmpty, new Vector2(94 + i * 22, -62), new Vector2(14, 14));
+
+            UIImage(panel.transform, "Seal_BG", LoadSprite("UI/ui_seal_bg.png"), new Vector2(284, -4), new Vector2(88, 88));
+            var track = UIImage(panel.transform, "Seal_Track", LoadSprite("UI/ui_seal_ring.png"), new Vector2(290, -10), new Vector2(76, 76));
+            track.color = new Color32(0xF7, 0xEB, 0xD5, 0x40);
+            var fill = UIImage(panel.transform, "Seal_Fill", LoadSprite("UI/ui_seal_ring.png"), new Vector2(290, -10), new Vector2(76, 76));
+            fill.color = new Color32(0xF2, 0xCF, 0x7A, 0xFF);
+            fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Radial360;
+            fill.fillOrigin = (int)Image.Origin360.Top; fill.fillClockwise = true; fill.fillAmount = 0f;
+            var glow = UIImage(panel.transform, "Seal_Glow", LoadSprite("UI/ui_seal_glow.png"), new Vector2(284, -4), new Vector2(88, 88));
+            glow.gameObject.SetActive(false);
+
+            var hint = new GameObject("ControlsHint", typeof(RectTransform));
+            hint.transform.SetParent(canvasGO.transform, false);
+            var ht = hint.AddComponent<Text>();
+            ht.font = BuiltinFont(); ht.fontSize = 22; ht.color = new Color32(0x3A, 0x2C, 0x2E, 0xCC);
+            ht.text = "Move: A / D or Arrow keys      Jump: Space, W or Up";
+            var hr = hint.GetComponent<RectTransform>();
+            hr.anchorMin = hr.anchorMax = new Vector2(0, 0); hr.pivot = new Vector2(0, 0);
+            hr.anchoredPosition = new Vector2(40, 30); hr.sizeDelta = new Vector2(900, 40);
+
+            canvasGO.AddComponent<FallHUD>().Configure(text, pips, pipEmpty, pipFilled, fill, glow.gameObject);
+        }
+
+        static Image UIImage(Transform parent, string name, Sprite s, Vector2 pos, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.sprite = s;
+            img.preserveAspect = false;
+            SetRect(go.GetComponent<RectTransform>(), pos, size);
+            return img;
+        }
+
+        static void SetRect(RectTransform r, Vector2 pos, Vector2 size)
+        {
+            r.anchorMin = r.anchorMax = new Vector2(0, 1);
+            r.pivot = new Vector2(0, 1);
+            r.anchoredPosition = pos;
+            r.sizeDelta = size;
+        }
+
+        static Font BuiltinFont()
+        {
+            Font f = null;
+            try { f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); } catch { }
+            if (f == null) { try { f = Resources.GetBuiltinResource<Font>("Arial.ttf"); } catch { } }
+            return f;
+        }
+
+        // ---------------------------------------------------------------- helpers
+        static Sprite LoadSprite(string relPath)
+        {
+            var s = AssetDatabase.LoadAssetAtPath<Sprite>(Art + relPath);
+            if (s == null) Debug.LogWarning("Fall Seven: missing sprite " + Art + relPath);
+            return s;
+        }
+
+        static GameObject NewSprite(string name, Sprite s, int order)
+        {
+            var go = new GameObject(name);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = s;
+            sr.sortingOrder = order;
+            return go;
+        }
+
+        static void AddToBuildSettings(string path)
+        {
+            var list = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            if (list.Exists(s => s.path == path)) return;
+            list.Insert(0, new EditorBuildSettingsScene(path, true));
+            EditorBuildSettings.scenes = list.ToArray();
+        }
+    }
+}

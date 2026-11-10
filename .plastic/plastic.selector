@@ -1,0 +1,4 @@
+repository "FallSevenRiseGame/FallSevenRiseGame@1375216789179@cloud"
+  path "/"
+    br "/main"
+    co "/main"
