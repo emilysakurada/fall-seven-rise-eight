@@ -6,13 +6,13 @@ namespace FallSevenRiseEight
     /// <summary>
     /// The Section 04 tree has two copies: Tree_Standing (before the repair) and Tree_Fallen (after).
     /// Both pivot on the same point and differ only by rotation, so the fallen tree must use exactly the same
-    /// art child as the standing one. This copies the standing tree's art (sprite, flip, local position,
+    /// art child as the standing one — unless it uses the dedicated fallen log (Tree_Log), which is left as it is. This copies the standing tree's art (sprite, flip, local position,
     /// rotation and scale) onto the fallen tree, so whatever you set up on Tree_Standing is what falls over.
     /// Runs by itself when a scene loads (play mode and builds); the editor helper also runs it in the scene view.
     /// </summary>
     public static class FallenTreeArtSync
     {
-        public const string StandingName = "Tree_Standing", FallenName = "Tree_Fallen";
+        public const string StandingName = "Tree_Standing", FallenName = "Tree_Fallen", LogSpriteName = "Tree_Log";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -36,6 +36,7 @@ namespace FallSevenRiseEight
                 var from = ArtOf(standing);
                 var to = ArtOf(fallen);
                 if (from == null || to == null || Same(from, to)) continue;
+                if (to.sprite != null && to.sprite.name == LogSpriteName) continue;   // a dedicated fallen log is laid out on its own
                 beforeChange?.Invoke(to.transform);
                 beforeChange?.Invoke(to);
                 to.transform.localPosition = from.transform.localPosition;
@@ -59,14 +60,14 @@ namespace FallSevenRiseEight
         }
 
         /// <summary>The tree's art: its first sprite child (not the tree object itself, not a season crossfade copy).</summary>
-        static SpriteRenderer ArtOf(Transform tree)
+        public static SpriteRenderer ArtOf(Transform tree)
         {
             foreach (var sr in tree.GetComponentsInChildren<SpriteRenderer>(true))
                 if (sr.transform != tree && sr.transform.parent == tree && sr.gameObject.name != "SeasonFadeOut") return sr;
             return null;
         }
 
-        static Transform FindDeep(Transform root, string name)
+        public static Transform FindDeep(Transform root, string name)
         {
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 if (t.name == name) return t;

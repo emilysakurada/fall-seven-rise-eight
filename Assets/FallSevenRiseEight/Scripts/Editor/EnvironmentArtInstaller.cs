@@ -46,6 +46,7 @@ namespace FallSevenRiseEight.EditorTools
             new Entry("Tree_Winter",   "Trees", 900, 1000, 0.5f, 0.04f, -10, true),
             new Entry("Tree_Trunk",    "Trees", 900, 1000, 0.5f, 0.04f, -10, false),
             new Entry("Tree_Branches", "Trees", 900, 1000, 0.5f, 0.04f, -10, false),
+            new Entry("Tree_Log",      "Trees", 1042, 195, 0.1165f, 0.6942f, -1, false),   // Section 04 fallen log; pivot = trunk base on the top (walkable) edge
             new Entry("Tree_Foreground_Spring", "Trees", 1400, 560, 0.5f, 1f, 30, true),  // hangs from the top of the frame
             new Entry("Tree_Foreground_Summer", "Trees", 1400, 560, 0.5f, 1f, 30, true),
             new Entry("Tree_Foreground_Autumn", "Trees", 1400, 560, 0.5f, 1f, 30, true),

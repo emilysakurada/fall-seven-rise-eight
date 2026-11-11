@@ -33,6 +33,9 @@ namespace FallSevenRiseEight
         int weatherTiles = 1;
         [SerializeField] float fadeSeconds = 1.0f;
 
+        [Tooltip("On: the original background painting never changes (no sky swaps, no colour grading on it). Off: it follows the season.")]
+        [SerializeField] bool keepOriginalBackground = true;
+
         [Header("Seasonal skies (optional): replace the far backdrop painting, same size and pivot")]
         [SerializeField] Sprite skySpring, skyRain, skyAutumn, skyWinter, skyGolden;
 
@@ -156,6 +159,7 @@ namespace FallSevenRiseEight
 
         void SetSky(Look look, bool crossfade)
         {
+            if (keepOriginalBackground) return;
             var sky = SkyFor(look);
             if (sky == null) return;
             foreach (var sr in skies) Swap(sr, sky, crossfade);
@@ -205,7 +209,8 @@ namespace FallSevenRiseEight
                 if (sr.GetComponentInParent<WindPassage>(true) != null) continue;           // wind streaks
                 if (sr.GetComponent<SeasonalSprite>() != null) continue;                      // real seasonal art
                 if (sr.sprite != null && IsSeasonalTreeSprite(sr.sprite.name)) { seasonalTrees.Add(sr); continue; }   // switches sprite, no tint
-                var group = sr.sortingOrder <= -20 ? Group.Backdrop : IsTree(sr.transform) ? Group.Trees : Group.Terrain;
+                bool bark = sr.sprite != null && (sr.sprite.name == "Tree_Trunk" || sr.sprite.name == "Tree_Log");   // bare wood: graded like terrain, not like leaves
+                var group = sr.sortingOrder <= -20 ? Group.Backdrop : IsTree(sr.transform) && !bark ? Group.Trees : Group.Terrain;
                 tinted.Add(new Tinted { sr = sr, original = sr.color, group = group });
                 if (sr.GetComponent<ParallaxLayer>() != null && sr.sortingOrder <= -25) skies.Add(sr);   // BG_Far and its extensions
             }
@@ -234,11 +239,11 @@ namespace FallSevenRiseEight
 
         void ApplyGrade(Grade g)
         {
-            if (cam != null) cam.backgroundColor = Mul(skyOriginal, g.sky);
+            if (cam != null) cam.backgroundColor = keepOriginalBackground ? skyOriginal : Mul(skyOriginal, g.sky);
             foreach (var t in tinted)
             {
                 if (t.sr == null) continue;
-                var tint = t.group == Group.Backdrop ? (HasSkies ? Color.white : g.backdrop)   // painted skies already carry the season
+                var tint = t.group == Group.Backdrop ? (keepOriginalBackground || HasSkies ? Color.white : g.backdrop)   // painted skies already carry the season
                          : t.group == Group.Trees ? g.trees : g.terrain;
                 t.sr.color = Mul(t.original, tint);
             }
