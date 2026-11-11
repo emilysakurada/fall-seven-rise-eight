@@ -36,6 +36,9 @@ namespace FallSevenRiseEight
         [Header("Seasonal skies (optional): replace the far backdrop painting, same size and pivot")]
         [SerializeField] Sprite skySpring, skyRain, skyAutumn, skyWinter, skyGolden;
 
+        [Header("Seasonal trees (optional): any sprite named Tree_Spring/Summer/Autumn/Winter switches with the season")]
+        [SerializeField] Sprite treeSpring, treeSummer, treeAutumn, treeWinter;
+
         [Header("Colour grades (multiply each sprite's own colour)")]
         [SerializeField] Grade spring = new Grade { sky = new Color(1.00f, 0.97f, 0.99f), backdrop = new Color(1.00f, 0.95f, 0.98f), terrain = Color.white, trees = Color.white };
         [SerializeField] Grade rain   = new Grade { sky = new Color(0.72f, 0.80f, 0.86f), backdrop = new Color(0.70f, 0.77f, 0.86f), terrain = new Color(0.84f, 0.88f, 0.93f), trees = new Color(0.80f, 0.88f, 0.86f) };
@@ -48,6 +51,7 @@ namespace FallSevenRiseEight
 
         readonly List<Tinted> tinted = new List<Tinted>();
         readonly List<SpriteRenderer> skies = new List<SpriteRenderer>();   // the far painting and its extension tiles
+        readonly List<SpriteRenderer> seasonalTrees = new List<SpriteRenderer>();
         readonly List<(SpriteRenderer sr, float t)> fading = new List<(SpriteRenderer, float)>();
         bool HasSkies => skySpring != null || skyRain != null || skyAutumn != null || skyWinter != null || skyGolden != null;
         Camera cam;
@@ -62,6 +66,12 @@ namespace FallSevenRiseEight
         public void Configure(Material petal, Material rainMat, Material leaf, Material snowMat)
         {
             petalMaterial = petal; rainMaterial = rainMat; leafMaterial = leaf; snowMaterial = snowMat;
+        }
+
+        /// <summary>Sprites the seasonal trees switch between (same canvas and pivot, so nothing shifts).</summary>
+        public void ConfigureTrees(Sprite spring, Sprite summer, Sprite autumn, Sprite winter)
+        {
+            treeSpring = spring; treeSummer = summer; treeAutumn = autumn; treeWinter = winter;
         }
 
         /// <summary>Used by the installer once the generated art is approved and installed.</summary>
@@ -93,6 +103,7 @@ namespace FallSevenRiseEight
             var look = GameState.Instance != null ? ForFalls(GameState.Instance.Falls) : Look.Spring;
             to = from = GradeFor(look); blend = 1f; ApplyGrade(to);
             SetSky(look, crossfade: false);
+            SetTrees(look, crossfade: false);
             PositionEmitters();                                    // before the first Play, so pre-warming fills the camera's sky
             SetWeather(look);
             if (GameState.Instance != null) GameState.Instance.FallsChanged += OnFallsChanged;
@@ -108,6 +119,7 @@ namespace FallSevenRiseEight
             var look = ForFalls(falls);
             from = Current(); to = GradeFor(look); blend = 0f;
             SetSky(look, crossfade: true);
+            SetTrees(look, crossfade: true);
             SetWeather(look);
         }
 
@@ -146,20 +158,39 @@ namespace FallSevenRiseEight
         {
             var sky = SkyFor(look);
             if (sky == null) return;
-            foreach (var sr in skies)
+            foreach (var sr in skies) Swap(sr, sky, crossfade);
+        }
+
+        bool HasTrees => treeSpring != null || treeSummer != null || treeAutumn != null || treeWinter != null;
+
+        Sprite TreeFor(Look l)
+        {
+            var s = l switch { Look.Rain => treeSummer, Look.Autumn => treeAutumn, Look.Winter => treeWinter, _ => treeSpring };   // rain = lush summer leaves
+            if (s != null) return s;
+            return treeSpring != null ? treeSpring : treeSummer != null ? treeSummer : treeAutumn != null ? treeAutumn : treeWinter;
+        }
+
+        void SetTrees(Look look, bool crossfade)
+        {
+            if (!HasTrees) return;
+            var tree = TreeFor(look);
+            foreach (var sr in seasonalTrees) Swap(sr, tree, crossfade);
+        }
+
+        /// <summary>Changes a renderer's sprite; with crossfade the old sprite fades out on a temporary copy on top.</summary>
+        void Swap(SpriteRenderer sr, Sprite to, bool crossfade)
+        {
+            if (sr == null || to == null || sr.sprite == to) return;
+            if (crossfade && sr.sprite != null && sr.enabled)
             {
-                if (sr == null || sr.sprite == sky) continue;
-                if (crossfade && sr.sprite != null)
-                {
-                    var ghost = new GameObject("SkyFadeOut");
-                    ghost.transform.SetParent(sr.transform, false);
-                    var g = ghost.AddComponent<SpriteRenderer>();
-                    g.sprite = sr.sprite; g.flipX = sr.flipX; g.flipY = sr.flipY; g.color = sr.color;   // extension tiles are mirrored
-                    g.sortingLayerID = sr.sortingLayerID; g.sortingOrder = sr.sortingOrder + 1;
-                    fading.Add((g, 0f));
-                }
-                sr.sprite = sky;
+                var ghost = new GameObject("SeasonFadeOut");
+                ghost.transform.SetParent(sr.transform, false);
+                var g = ghost.AddComponent<SpriteRenderer>();
+                g.sprite = sr.sprite; g.flipX = sr.flipX; g.flipY = sr.flipY; g.color = sr.color;   // extension tiles are mirrored
+                g.sortingLayerID = sr.sortingLayerID; g.sortingOrder = sr.sortingOrder + 1;
+                fading.Add((g, 0f));
             }
+            sr.sprite = to;
         }
 
         // ------------------------------------------------------------------ colour grading
@@ -173,11 +204,14 @@ namespace FallSevenRiseEight
                 if (sr.GetComponent<GlowPulse>() != null) continue;                           // animated glows
                 if (sr.GetComponentInParent<WindPassage>(true) != null) continue;           // wind streaks
                 if (sr.GetComponent<SeasonalSprite>() != null) continue;                      // real seasonal art
+                if (sr.sprite != null && IsSeasonalTreeSprite(sr.sprite.name)) { seasonalTrees.Add(sr); continue; }   // switches sprite, no tint
                 var group = sr.sortingOrder <= -20 ? Group.Backdrop : IsTree(sr.transform) ? Group.Trees : Group.Terrain;
                 tinted.Add(new Tinted { sr = sr, original = sr.color, group = group });
                 if (sr.GetComponent<ParallaxLayer>() != null && sr.sortingOrder <= -25) skies.Add(sr);   // BG_Far and its extensions
             }
         }
+
+        static bool IsSeasonalTreeSprite(string n) => n == "Tree_Spring" || n == "Tree_Summer" || n == "Tree_Autumn" || n == "Tree_Winter";
 
         static bool IsTree(Transform t)
         {
