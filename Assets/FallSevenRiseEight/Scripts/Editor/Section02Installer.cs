@@ -51,11 +51,13 @@ namespace FallSevenRiseEight.EditorTools
 
             RemoveRoots(ctx.scene);                                     // idempotent: one section root, ever
             var layout = Layout.From(ctx.groundB);
-            var root = BuildSection(layout);
+            bool later = LaterSectionsInstalled();
+            var root = BuildSection(layout, withEndWall: !later);
             Undo.RegisterCreatedObjectUndo(root, "Install Section 02");
 
             AssignRepairIds(ctx, root.GetComponentInChildren<RepairableObstacle>(true));
-            ApplyCameraAndBackdrop(ctx, layout.groundCRight);
+            if (later) Debug.Log("Fall Seven: Sections 03+ are installed, so the level installer keeps managing the camera limit and backdrop.");
+            else ApplyCameraAndBackdrop(ctx, layout.groundCRight);
 
             Undo.CollapseUndoOperations(group);
             EditorSceneManager.MarkSceneDirty(ctx.scene);
@@ -80,6 +82,7 @@ namespace FallSevenRiseEight.EditorTools
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var ctx = SceneContext.Find(out string problem);
             if (ctx == null) { Debug.LogError("Fall Seven: " + problem); return; }
+            if (LaterSectionsInstalled()) { Debug.LogError("Fall Seven: Sections 03+ start at the end of Section 02. Remove them first (Fall Seven ▸ Level ▸ Remove Sections 03–07 + Shrine)."); return; }
             Undo.IncrementCurrentGroup();
             int group = Undo.GetCurrentGroup();
             Undo.SetCurrentGroupName("Remove Section 02");
@@ -121,6 +124,30 @@ namespace FallSevenRiseEight.EditorTools
             }
         }
 
+        static bool LaterSectionsInstalled() => GameObject.Find("Section_03_CrumblingSteps") != null;
+
+        /// <summary>Used by the level installer after it removes Sections 03+: puts back the end wall and Section 02's camera limit.</summary>
+        public static void RestoreEndWallAndCamera()
+        {
+            var ctx = SceneContext.Find(out string problem);
+            if (ctx == null) { Debug.LogError("Fall Seven: " + problem); return; }
+            GameObject root = null; foreach (var go in ctx.scene.GetRootGameObjects()) if (go.name == RootName) root = go;
+            if (root == null) return;
+            var layout = Layout.From(ctx.groundB);
+            if (root.transform.Find("EndWall_Temporary") == null)
+                Undo.RegisterCreatedObjectUndo(CreateEndWall(root, layout), "Restore Section 02 end wall");
+            ApplyCameraAndBackdrop(ctx, layout.groundCRight);
+        }
+
+        static GameObject CreateEndWall(GameObject root, Layout l)
+        {
+            var wall = new GameObject("EndWall_Temporary");
+            wall.transform.SetParent(root.transform, false);
+            wall.transform.position = new Vector3(l.groundCRight + 0.25f, l.walkY + 4f, 0f);
+            wall.AddComponent<BoxCollider2D>().size = new Vector2(0.5f, 10f);
+            return wall;
+        }
+
         static void RemoveRoots(UnityEngine.SceneManagement.Scene scene)
         {
             foreach (var go in scene.GetRootGameObjects())
@@ -148,7 +175,7 @@ namespace FallSevenRiseEight.EditorTools
         static float SurfaceTop(BoxCollider2D c)   => c.transform.TransformPoint(c.offset + c.size / 2f).y;
 
         // ------------------------------------------------------------------ build
-        static GameObject BuildSection(Layout l)
+        static GameObject BuildSection(Layout l, bool withEndWall)
         {
             var root = new GameObject(RootName);
 
@@ -220,10 +247,7 @@ namespace FallSevenRiseEight.EditorTools
             rp.AddComponent<RespawnPoint>();
 
             // temporary invisible wall at the end of Ground_C until Section 03 exists
-            var wall = new GameObject("EndWall_Temporary");
-            wall.transform.SetParent(root.transform, false);
-            wall.transform.position = new Vector3(l.groundCRight + 0.25f, l.walkY + 4f, 0f);
-            wall.AddComponent<BoxCollider2D>().size = new Vector2(0.5f, 10f);
+            if (withEndWall) CreateEndWall(root, l);
 
             return root;
         }

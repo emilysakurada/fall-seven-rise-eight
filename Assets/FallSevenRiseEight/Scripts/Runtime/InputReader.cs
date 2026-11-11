@@ -41,6 +41,21 @@ namespace FallSevenRiseEight
 #endif
         }
 
+        /// <summary>Interact (ring the bell, restart): E, S, ↓ or Enter; gamepad west / north button.</summary>
+        public static bool InteractPressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var k = Keyboard.current;
+            var g = Gamepad.current;
+            return (k != null && (k.eKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame
+                                  || k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))
+                || (g != null && (g.buttonWest.wasPressedThisFrame || g.buttonNorth.wasPressedThisFrame));
+#else
+            return Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow)
+                || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+#endif
+        }
+
         public static bool JumpHeld()
         {
 #if ENABLE_INPUT_SYSTEM

@@ -25,6 +25,12 @@ namespace FallSevenRiseEight.EditorTools
         [MenuItem("Fall Seven/Build Vertical Slice Scene")]
         public static void Build()
         {
+            if (System.IO.File.Exists(ScenePath) && !EditorUtility.DisplayDialog("Replace the vertical slice scene?",
+                    "This regenerates " + ScenePath + " from scratch with only Section 01.\n\n" +
+                    "Everything else in that scene — Sections 02–07, the shrine and any hand edits — will be deleted.\n\n" +
+                    "To update the level without losing anything, cancel and use Fall Seven ▸ Level ▸ Install or Update Full Level.",
+                    "Replace the scene", "Cancel"))
+                return;
             AssetDatabase.ImportAsset(Root + "Art", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
 
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -112,9 +118,15 @@ namespace FallSevenRiseEight.EditorTools
 
             var old = GameObject.Find("Bridge_Repairable");
             int sibling = old != null ? old.transform.GetSiblingIndex() : -1;
+            var parent = old != null ? old.transform.parent : null;          // e.g. Section_01_Bridge
+            string id = null;
+            var oldObstacle = old != null ? old.GetComponent<RepairableObstacle>() : null;
+            if (oldObstacle != null) id = oldObstacle.RepairId;
             if (old != null) Undo.DestroyObjectImmediate(old);
             var bridge = BuildBridge(ca, cb);
             Undo.RegisterCreatedObjectUndo(bridge, "Refit Bridge");
+            if (parent != null) Undo.SetTransformParent(bridge.transform, parent, "Refit Bridge");
+            if (!string.IsNullOrEmpty(id)) bridge.GetComponent<RepairableObstacle>().SetRepairId(id);
             if (sibling >= 0) bridge.transform.SetSiblingIndex(sibling);
             EditorSceneManager.MarkSceneDirty(bridge.scene);
             Selection.activeGameObject = bridge;
