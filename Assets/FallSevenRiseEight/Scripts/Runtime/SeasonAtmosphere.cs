@@ -28,7 +28,13 @@ namespace FallSevenRiseEight
 
         [Header("Particle materials (created by the installer)")]
         [SerializeField] Material petalMaterial, rainMaterial, leafMaterial, snowMaterial;
+        [SerializeField] Material goldenMaterial;                  // optional: lucky-attempt motes
+        [SerializeField, Tooltip("Tiles per side when a weather texture is a sprite sheet (Weather_*.png are 2×2); 1 = single image")]
+        int weatherTiles = 1;
         [SerializeField] float fadeSeconds = 1.0f;
+
+        [Header("Seasonal skies (optional): replace the far backdrop painting, same size and pivot")]
+        [SerializeField] Sprite skySpring, skyRain, skyAutumn, skyWinter, skyGolden;
 
         [Header("Colour grades (multiply each sprite's own colour)")]
         [SerializeField] Grade spring = new Grade { sky = new Color(1.00f, 0.97f, 0.99f), backdrop = new Color(1.00f, 0.95f, 0.98f), terrain = Color.white, trees = Color.white };
@@ -41,11 +47,14 @@ namespace FallSevenRiseEight
         struct Tinted { public SpriteRenderer sr; public Color original; public Group group; }
 
         readonly List<Tinted> tinted = new List<Tinted>();
+        readonly List<SpriteRenderer> skies = new List<SpriteRenderer>();   // the far painting and its extension tiles
+        readonly List<(SpriteRenderer sr, float t)> fading = new List<(SpriteRenderer, float)>();
+        bool HasSkies => skySpring != null || skyRain != null || skyAutumn != null || skyWinter != null || skyGolden != null;
         Camera cam;
         Color skyOriginal;
         Grade from, to;
         float blend = 1f;
-        ParticleSystem petals, rainPS, leaves, snow;
+        ParticleSystem petals, rainPS, leaves, snow, golden;
 
         public static Look ForFalls(int falls)
             => falls >= GameState.LuckyFalls ? Look.Lucky : (Look)(falls % 4);
@@ -55,23 +64,35 @@ namespace FallSevenRiseEight
             petalMaterial = petal; rainMaterial = rainMat; leafMaterial = leaf; snowMaterial = snowMat;
         }
 
+        /// <summary>Used by the installer once the generated art is approved and installed.</summary>
+        public void ConfigureArt(Material goldenMat, int tiles, Sprite spring, Sprite rainSky, Sprite autumn, Sprite winter, Sprite goldenSky)
+        {
+            goldenMaterial = goldenMat; weatherTiles = Mathf.Max(1, tiles);
+            skySpring = spring; skyRain = rainSky; skyAutumn = autumn; skyWinter = winter; skyGolden = goldenSky;
+        }
+
         void Start()
         {
             cam = Camera.main;
             if (cam != null) skyOriginal = cam.backgroundColor;
             CollectSprites();
 
-            petals = MakeWeather("Weather_Petals", petalMaterial, rate: 9f, life: 9f, speed: 1.1f, size: 0.16f, sway: 0.6f, spin: true,
-                                 colA: new Color(1f, 0.84f, 0.90f, 0.95f), colB: new Color(0.95f, 0.66f, 0.80f, 0.9f));
-            rainPS = MakeWeather("Weather_Rain", rainMaterial, rate: 140f, life: 1.1f, speed: 17f, size: 0.5f, sway: 0f, spin: false,
-                                 colA: new Color(0.85f, 0.90f, 1f, 0.45f), colB: new Color(0.75f, 0.82f, 0.95f, 0.30f), stretch: true);
-            leaves = MakeWeather("Weather_Leaves", leafMaterial, rate: 7f, life: 9f, speed: 1.4f, size: 0.22f, sway: 0.9f, spin: true,
-                                 colA: new Color(0.95f, 0.45f, 0.20f, 1f), colB: new Color(0.98f, 0.76f, 0.30f, 1f));
-            snow = MakeWeather("Weather_Snow", snowMaterial, rate: 26f, life: 10f, speed: 0.9f, size: 0.12f, sway: 0.5f, spin: false,
+            bool painted = weatherTiles > 1;                       // painted sheets carry their own colours
+            Color w1 = Color.white, w2 = new Color(1f, 1f, 1f, 0.85f);
+            petals = MakeWeather("Weather_Petals", petalMaterial, rate: 9f, life: 9f, speed: 1.1f, size: painted ? 0.24f : 0.16f, sway: 0.6f, spin: true,
+                                 colA: painted ? w1 : new Color(1f, 0.84f, 0.90f, 0.95f), colB: painted ? w2 : new Color(0.95f, 0.66f, 0.80f, 0.9f));
+            rainPS = MakeWeather("Weather_Rain", rainMaterial, rate: 140f, life: 1.1f, speed: 17f, size: painted ? 0.6f : 0.5f, sway: 0f, spin: false,
+                                 colA: new Color(0.85f, 0.90f, 1f, 0.45f), colB: new Color(0.75f, 0.82f, 0.95f, 0.30f), stretch: !painted);
+            leaves = MakeWeather("Weather_Leaves", leafMaterial, rate: 7f, life: 9f, speed: 1.4f, size: painted ? 0.32f : 0.22f, sway: 0.9f, spin: true,
+                                 colA: painted ? w1 : new Color(0.95f, 0.45f, 0.20f, 1f), colB: painted ? w2 : new Color(0.98f, 0.76f, 0.30f, 1f));
+            snow = MakeWeather("Weather_Snow", snowMaterial, rate: 26f, life: 10f, speed: 0.9f, size: painted ? 0.18f : 0.12f, sway: 0.5f, spin: painted,
                                colA: new Color(1f, 1f, 1f, 0.95f), colB: new Color(0.88f, 0.93f, 1f, 0.8f));
+            golden = MakeWeather("Weather_Golden", goldenMaterial, rate: 6f, life: 9f, speed: 0.5f, size: 0.26f, sway: 0.8f, spin: true,
+                                 colA: new Color(1f, 1f, 1f, 0.9f), colB: new Color(1f, 0.95f, 0.85f, 0.6f));
 
             var look = GameState.Instance != null ? ForFalls(GameState.Instance.Falls) : Look.Spring;
             to = from = GradeFor(look); blend = 1f; ApplyGrade(to);
+            SetSky(look, crossfade: false);
             PositionEmitters();                                    // before the first Play, so pre-warming fills the camera's sky
             SetWeather(look);
             if (GameState.Instance != null) GameState.Instance.FallsChanged += OnFallsChanged;
@@ -86,6 +107,7 @@ namespace FallSevenRiseEight
         {
             var look = ForFalls(falls);
             from = Current(); to = GradeFor(look); blend = 0f;
+            SetSky(look, crossfade: true);
             SetWeather(look);
         }
 
@@ -95,6 +117,14 @@ namespace FallSevenRiseEight
             {
                 blend = Mathf.Min(1f, blend + Time.deltaTime / Mathf.Max(0.05f, fadeSeconds));
                 ApplyGrade(Current());
+            }
+            for (int i = fading.Count - 1; i >= 0; i--)        // old sky paintings fade out over the new one
+            {
+                var (sr, t) = fading[i];
+                t += Time.deltaTime / Mathf.Max(0.05f, fadeSeconds);
+                if (sr == null || t >= 1f) { if (sr != null) Destroy(sr.gameObject); fading.RemoveAt(i); continue; }
+                var c = sr.color; c.a = 1f - Mathf.SmoothStep(0f, 1f, t); sr.color = c;
+                fading[i] = (sr, t);
             }
         }
 
@@ -106,7 +136,30 @@ namespace FallSevenRiseEight
             // emitters ride along just above the top of the view; particles fall in world space
             var p = cam.transform.position;
             var top = new Vector3(p.x, p.y + cam.orthographicSize + 0.8f, 0f);
-            foreach (var ps in new[] { petals, rainPS, leaves, snow }) if (ps != null) ps.transform.position = top;
+            foreach (var ps in new[] { petals, rainPS, leaves, snow, golden }) if (ps != null) ps.transform.position = top;
+        }
+
+        // ------------------------------------------------------------------ seasonal skies
+        Sprite SkyFor(Look l) => l switch { Look.Rain => skyRain, Look.Autumn => skyAutumn, Look.Winter => skyWinter, Look.Lucky => skyGolden != null ? skyGolden : skySpring, _ => skySpring };
+
+        void SetSky(Look look, bool crossfade)
+        {
+            var sky = SkyFor(look);
+            if (sky == null) return;
+            foreach (var sr in skies)
+            {
+                if (sr == null || sr.sprite == sky) continue;
+                if (crossfade && sr.sprite != null)
+                {
+                    var ghost = new GameObject("SkyFadeOut");
+                    ghost.transform.SetParent(sr.transform, false);
+                    var g = ghost.AddComponent<SpriteRenderer>();
+                    g.sprite = sr.sprite; g.flipX = sr.flipX; g.flipY = sr.flipY; g.color = sr.color;   // extension tiles are mirrored
+                    g.sortingLayerID = sr.sortingLayerID; g.sortingOrder = sr.sortingOrder + 1;
+                    fading.Add((g, 0f));
+                }
+                sr.sprite = sky;
+            }
         }
 
         // ------------------------------------------------------------------ colour grading
@@ -122,6 +175,7 @@ namespace FallSevenRiseEight
                 if (sr.GetComponent<SeasonalSprite>() != null) continue;                      // real seasonal art
                 var group = sr.sortingOrder <= -20 ? Group.Backdrop : IsTree(sr.transform) ? Group.Trees : Group.Terrain;
                 tinted.Add(new Tinted { sr = sr, original = sr.color, group = group });
+                if (sr.GetComponent<ParallaxLayer>() != null && sr.sortingOrder <= -25) skies.Add(sr);   // BG_Far and its extensions
             }
         }
 
@@ -150,7 +204,8 @@ namespace FallSevenRiseEight
             foreach (var t in tinted)
             {
                 if (t.sr == null) continue;
-                var tint = t.group == Group.Backdrop ? g.backdrop : t.group == Group.Trees ? g.trees : g.terrain;
+                var tint = t.group == Group.Backdrop ? (HasSkies ? Color.white : g.backdrop)   // painted skies already carry the season
+                         : t.group == Group.Trees ? g.trees : g.terrain;
                 t.sr.color = Mul(t.original, tint);
             }
         }
@@ -161,6 +216,7 @@ namespace FallSevenRiseEight
         void SetWeather(Look look)
         {
             Toggle(petals, look == Look.Spring || look == Look.Lucky);
+            Toggle(golden, look == Look.Lucky);
             Toggle(rainPS, look == Look.Rain);
             Toggle(leaves, look == Look.Autumn);
             Toggle(snow, look == Look.Winter);
@@ -225,6 +281,17 @@ namespace FallSevenRiseEight
             grad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
                          new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.08f), new GradientAlphaKey(1f, 0.85f), new GradientAlphaKey(0f, 1f) });
             fade.color = grad;
+
+            if (weatherTiles > 1)                                  // 2×2 painted sheet: each particle shows one of four variants
+            {
+                var sheet = ps.textureSheetAnimation;
+                sheet.enabled = true;
+                sheet.mode = ParticleSystemAnimationMode.Grid;
+                sheet.numTilesX = weatherTiles; sheet.numTilesY = weatherTiles;
+                sheet.animation = ParticleSystemAnimationType.WholeSheet;
+                sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+                sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, weatherTiles * weatherTiles - 0.01f);
+            }
 
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = mat;

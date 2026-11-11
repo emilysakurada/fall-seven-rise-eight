@@ -33,8 +33,8 @@ namespace FallSevenRiseEight.EditorTools
             new Entry("Shrine_Entrance", "Shrine", 760, 640, 0.5f, 0.0625f, -2, false),
             new Entry("Shrine_Steps",    "Shrine", 760, 640, 0.5f, 0.0625f, -1, true),
             new Entry("Shrine_Glow",     "Shrine", 760, 640, 0.5f, 0.0625f, -2, false),
-            new Entry("Shrine_Bell",     "Shrine", 128, 128, 0.5f, 0.9375f, -1, true),   // hang point 8 px below the top
-            new Entry("Shrine_BellRope", "Shrine",  64, 160, 0.5f, 0.95f,   -1, true),   // attach point 8 px below the top
+            new Entry("Shrine_Bell",     "Shrine", 160, 240, 0.5f, 232f / 240f, -1, true),   // bell + rope; hang ring 8 px below the top
+            new Entry("Shrine_BellRope", "Shrine",  64, 160, 0.5f, 0.95f,   -1, false),  // optional separate rope (Shrine_Bell already includes one)
             // ---- B: torii (one 600×640 canvas, ground line 40 px up)
             new Entry("Torii_Gate",         "Torii", 600, 640, 0.5f, 0.0625f, -2, true),
             new Entry("Torii_Gate_Back",    "Torii", 600, 640, 0.5f, 0.0625f, -4, false),
@@ -52,7 +52,8 @@ namespace FallSevenRiseEight.EditorTools
             new Entry("Tree_Foreground_Winter", "Trees", 1400, 560, 0.5f, 1f, 30, true),
             // ---- D: props
             new Entry("Lantern_Stone",  "Props", 200, 260, 0.5f, 40f / 260f, -1, true),
-            new Entry("Lantern_Wooden", "Props", 160, 280, 0.5f, 40f / 280f, -1, true),
+            new Entry("Lantern_Wooden", "Props", 160, 280, 0.5f, 40f / 280f, -1, false),
+            new Entry("Lantern_Paper",  "Props", 160, 280, 0.5f, 40f / 280f, -1, true),   // paper lantern on a post
             new Entry("Lantern_Glow",   "Props", 256, 256, 0.5f, 0.5f, 3, true),
             new Entry("Shrine_Rope",    "Props", 600, 200, 0.5f, 0.9f, -2, true),
             new Entry("Stone_Mossy",    "Props", 220, 140, 0.5f, 40f / 140f, 2, true),
@@ -61,6 +62,17 @@ namespace FallSevenRiseEight.EditorTools
             new Entry("Fallen_Leaves",  "Props", 300,  90, 0.5f, 30f / 90f, 2, true),
             new Entry("Snow_Cluster",   "Props", 300, 100, 0.5f, 30f / 100f, 2, true),
             new Entry("Sakura_Petals",  "Props", 512, 256, 0.5f, 0.5f, 3, true),
+            // ---- E: weather sheets (2×2, used by SeasonAtmosphere as particle textures) and seasonal skies (replace the far backdrop)
+            new Entry("Weather_Petals", "Weather", 256, 256, 0.5f, 0.5f, 20, true),
+            new Entry("Weather_Rain",   "Weather", 256, 256, 0.5f, 0.5f, 20, true),
+            new Entry("Weather_Leaves", "Weather", 256, 256, 0.5f, 0.5f, 20, true),
+            new Entry("Weather_Snow",   "Weather", 256, 256, 0.5f, 0.5f, 20, true),
+            new Entry("Weather_Golden", "Weather", 256, 256, 0.5f, 0.5f, 20, true),
+            new Entry("BG_Sky_Spring", "Sky", 1920, 1080, 0.5f, 0.5f, -30, true),
+            new Entry("BG_Sky_Rain",   "Sky", 1920, 1080, 0.5f, 0.5f, -30, true),
+            new Entry("BG_Sky_Autumn", "Sky", 1920, 1080, 0.5f, 0.5f, -30, true),
+            new Entry("BG_Sky_Winter", "Sky", 1920, 1080, 0.5f, 0.5f, -30, true),
+            new Entry("BG_Sky_Golden", "Sky", 1920, 1080, 0.5f, 0.5f, -30, true),
         };
 
         static Dictionary<string, Entry> byName;
@@ -207,8 +219,10 @@ namespace FallSevenRiseEight.EditorTools
             if (torii != null) Lantern(props, "StoneLantern", "Lantern_Stone", new Vector3(toriiX - 2.3f, sy - 0.05f), 1.40f, log);
             if (hall != null)
             {
-                Lantern(props, "WoodenLantern_L", "Lantern_Wooden", new Vector3(hallX - 2.1f, sy - 0.05f), 1.80f, log);
-                Lantern(props, "WoodenLantern_R", "Lantern_Wooden", new Vector3(hallX + 2.1f, sy - 0.05f), 1.80f, log);
+                bool wooden = EnvironmentArtManifest.Load("Lantern_Wooden") != null;     // otherwise the paper lantern on a post
+                string post = wooden ? "Lantern_Wooden" : "Lantern_Paper"; float lightY = wooden ? 1.80f : 1.60f;
+                Lantern(props, "PostLantern_L", post, new Vector3(hallX - 2.1f, sy - 0.05f), lightY, log);
+                Lantern(props, "PostLantern_R", post, new Vector3(hallX + 2.1f, sy - 0.05f), lightY, log);
             }
             string[] cycle = { "Grass_Cluster", "Flower_Cluster", "Grass_Cluster", "Stone_Mossy" };
             int k = 0;
@@ -376,8 +390,9 @@ namespace FallSevenRiseEight.EditorTools
                         int x = i % tex.width, y = i / tex.width;
                         if (x < 2 || y < 2 || x >= tex.width - 2 || y >= tex.height - 2) { edge++; if (px[i].a > 24) edgeOpaque++; }
                     }
-                    if (transparent < px.Length * 0.02f) problems.Add("no real transparency (solid background?)");
-                    if (edgeOpaque > edge * 0.02f && e.name != "Shrine_Glow") problems.Add("art touches the canvas edge (" + (100 * edgeOpaque / Mathf.Max(1, edge)) + "% of border) — add padding");
+                    bool opaqueByDesign = e.folder == "Sky";                                  // skies are full paintings
+                    if (!opaqueByDesign && transparent < px.Length * 0.02f) problems.Add("no real transparency (solid background?)");
+                    if (!opaqueByDesign && edgeOpaque > edge * 0.02f && e.name != "Shrine_Glow") problems.Add("art touches the canvas edge (" + (100 * edgeOpaque / Mathf.Max(1, edge)) + "% of border) — add padding");
                 }
                 Object.DestroyImmediate(tex);
                 sb.AppendLine("  " + (problems.Count == 0 ? "ok    " : "CHECK ") + e.folder + "/" + e.name + ".png" + (problems.Count > 0 ? " — " + string.Join("; ", problems) : ""));

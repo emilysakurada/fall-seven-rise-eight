@@ -13,7 +13,9 @@ namespace FallSevenRiseEight.EditorTools
     public static class SeasonsInstaller
     {
         const string RootName = "Seasons";
-        const string Dir = "Assets/FallSevenRiseEight/Art/FX/Weather/";
+        const string Dir = "Assets/FallSevenRiseEight/Art/FX/Weather/";                 // simple fallback particles
+        const string ArtWeather = "Assets/FallSevenRiseEight/Art/Environment/Weather/";   // painted 2×2 sheets (Weather_*.png)
+        const string ArtSky = "Assets/FallSevenRiseEight/Art/Environment/Sky/";           // painted seasonal skies (BG_Sky_*.png)
 
         [MenuItem("Fall Seven/Art/Install or Update Seasons", false, 410)]
         public static void Install()
@@ -23,30 +25,51 @@ namespace FallSevenRiseEight.EditorTools
             if (Object.FindFirstObjectByType<GameState>(FindObjectsInactive.Include) == null)
             { Debug.LogError("Fall Seven: open the level scene first (no GameState found)."); return; }
 
-            var petal = WeatherMaterial("petal"); var rain = WeatherMaterial("rain"); var leaf = WeatherMaterial("leaf"); var snow = WeatherMaterial("snow");
+            // painted sheets when all four are installed, otherwise the simple particles
+            bool painted = System.Array.TrueForAll(new[] { "Petals", "Rain", "Leaves", "Snow" },
+                                                   n => AssetDatabase.LoadAssetAtPath<Texture2D>(ArtWeather + "Weather_" + n + ".png") != null);
+            Material petal, rain, leaf, snow;
+            if (painted)
+            {
+                petal = WeatherMaterial(ArtWeather + "Weather_Petals.png", "petals_painted"); rain = WeatherMaterial(ArtWeather + "Weather_Rain.png", "rain_painted");
+                leaf = WeatherMaterial(ArtWeather + "Weather_Leaves.png", "leaves_painted"); snow = WeatherMaterial(ArtWeather + "Weather_Snow.png", "snow_painted");
+            }
+            else
+            {
+                petal = WeatherMaterial(Dir + "fx_weather_petal.png", "petal"); rain = WeatherMaterial(Dir + "fx_weather_rain.png", "rain");
+                leaf = WeatherMaterial(Dir + "fx_weather_leaf.png", "leaf"); snow = WeatherMaterial(Dir + "fx_weather_snow.png", "snow");
+            }
+            var golden = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtWeather + "Weather_Golden.png") != null
+                ? WeatherMaterial(ArtWeather + "Weather_Golden.png", "golden_painted") : null;
+            Sprite Sky(string n) => AssetDatabase.LoadAssetAtPath<Sprite>(ArtSky + "BG_Sky_" + n + ".png");
+            Sprite skySpring = Sky("Spring"), skyRain = Sky("Rain"), skyAutumn = Sky("Autumn"), skyWinter = Sky("Winter"), skyGolden = Sky("Golden");
+            int skyCount = (skySpring ? 1 : 0) + (skyRain ? 1 : 0) + (skyAutumn ? 1 : 0) + (skyWinter ? 1 : 0) + (skyGolden ? 1 : 0);
 
             Undo.IncrementCurrentGroup(); int group = Undo.GetCurrentGroup(); Undo.SetCurrentGroupName("Install Seasons");
             foreach (var go in scene.GetRootGameObjects()) if (go.name == RootName) Undo.DestroyObjectImmediate(go);
             var root = new GameObject(RootName);
-            root.AddComponent<SeasonAtmosphere>().Configure(petal, rain, leaf, snow);
+            var atmosphere = root.AddComponent<SeasonAtmosphere>();
+            atmosphere.Configure(petal, rain, leaf, snow);
+            atmosphere.ConfigureArt(golden, painted ? 2 : 1, skySpring, skyRain, skyAutumn, skyWinter, skyGolden);
             Undo.RegisterCreatedObjectUndo(root, "Install Seasons");
             Undo.CollapseUndoOperations(group);
             EditorSceneManager.MarkSceneDirty(scene);
             Selection.activeGameObject = root;
 
             bool ok = petal != null && rain != null && leaf != null && snow != null;
-            string msg = "Fall Seven: seasons installed" + (ok ? "" : " (some weather textures are missing — check Art/FX/Weather)") +
+            string msg = "Fall Seven: seasons installed with " + (painted ? "painted weather" : "simple weather") + ", " + skyCount + "/5 painted skies"
+                         + (golden != null ? ", golden motes" : "") + (ok ? "" : " (some weather textures are missing)") +
                          ". In Play mode: 0 falls spring · 1 rain · 2 autumn · 3 winter · repeating · golden spring from the 7th fall.";
             if (ok) Debug.Log(msg); else Debug.LogWarning(msg);
             if (EditorUtility.DisplayDialog("Seasons installed", msg.Replace("Fall Seven: ", "") + "\n\nSave the scene now?", "Save scene", "Not yet"))
                 EditorSceneManager.SaveScene(scene);
         }
 
-        /// <summary>Creates or updates mat_weather_&lt;name&gt;.mat using fx_weather_&lt;name&gt;.png and an unlit sprite shader.</summary>
-        static Material WeatherMaterial(string name)
+        /// <summary>Creates or updates Art/FX/Weather/mat_weather_&lt;name&gt;.mat using <paramref name="texturePath"/> and an unlit sprite shader.</summary>
+        static Material WeatherMaterial(string texturePath, string name)
         {
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(Dir + "fx_weather_" + name + ".png");
-            if (tex == null) { Debug.LogWarning("Fall Seven: missing " + Dir + "fx_weather_" + name + ".png"); return null; }
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            if (tex == null) { Debug.LogWarning("Fall Seven: missing " + texturePath); return null; }
             var shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default") ?? Shader.Find("Sprites/Default");
             string path = Dir + "mat_weather_" + name + ".mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
