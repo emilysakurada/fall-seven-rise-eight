@@ -93,7 +93,7 @@ namespace FallSevenRiseEight.EditorTools
         const float TreeScale = 0.75f;
         const float FgParallax = 1.15f;        // ParallaxLayer factor > 1 = foreground moving slightly faster than the level
 
-        static bool FollowFalls => EditorPrefs.GetBool(SeasonPref, false);
+        static bool FollowFalls => EditorPrefs.GetBool(SeasonPref, true);   // seasons follow falls unless switched off
 
         // ------------------------------------------------------------------ menus
         [MenuItem("Fall Seven/Art/Install or Update Environment Art", false, 400)]

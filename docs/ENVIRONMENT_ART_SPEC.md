@@ -135,7 +135,7 @@ What the installer does:
 - A level rebuild (Fall Seven ▸ Level) re-applies the art automatically if it was installed.
 - Anything missing keeps its placeholder (shrine, torii, bell) or is simply skipped (trees, props).
 
-**Seasons:** by default every seasonal sprite shows spring. **Fall Seven ▸ Art ▸ Seasons Follow Falls** switches to the concept board's behaviour:
+**Seasons:** by default seasonal sprites follow the fall count, as on the concept board (untick **Fall Seven ▸ Art ▸ Seasons Follow Falls** to fix them to spring):
 fall 0 = spring, 1 = summer, 2 = autumn, 3 = winter, repeating, and spring again on the lucky 8th attempt (from the 7th fall). It's visual only. Reinstall to apply.
 
 ## 6. Art QA checklist
