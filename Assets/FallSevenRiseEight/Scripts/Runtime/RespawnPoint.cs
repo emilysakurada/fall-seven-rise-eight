@@ -2,7 +2,10 @@ using UnityEngine;
 
 namespace FallSevenRiseEight
 {
-    /// <summary>Walking through this trigger makes it the daruma's respawn position.</summary>
+    /// <summary>
+    /// Walking through this trigger makes it the daruma's respawn position.
+    /// Checkpoints only ever move forward: one to the left of the current respawn position is ignored.
+    /// </summary>
     public class RespawnPoint : MonoBehaviour
     {
         void Reset()
@@ -13,7 +16,8 @@ namespace FallSevenRiseEight
         void OnTriggerEnter2D(Collider2D other)
         {
             var player = other.GetComponentInParent<PlayerController>();
-            if (player != null) player.SetRespawn(transform.position);
+            if (player != null && transform.position.x > player.RespawnPosition.x + 0.01f)
+                player.SetRespawn(transform.position);
         }
 
         void OnDrawGizmos()

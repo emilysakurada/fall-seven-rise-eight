@@ -66,10 +66,24 @@ namespace FallSevenRiseEight
         }
 
         public void SetRespawn(Vector3 position) => respawnPosition = position;
+        public Vector3 RespawnPosition => respawnPosition;
+
+        /// <summary>Horizontal wind (units/s) added to the daruma's target speed while airborne. 0 = no wind.</summary>
+        public float AirWind { get; set; }
+
+        /// <summary>While locked (e.g. during the shrine ending) input is ignored and the daruma stands still.</summary>
+        public bool ControlLocked { get; private set; }
+        public void SetControlLocked(bool locked)
+        {
+            ControlLocked = locked;
+            moveInput = 0f;
+            bufferTimer = 0f;
+        }
 
         void Update()
         {
             if (dead) return;
+            if (ControlLocked) { moveInput = 0f; bufferTimer = 0f; return; }
             moveInput = InputReader.MoveX();
             if (InputReader.JumpPressed()) bufferTimer = jumpBuffer;
             else bufferTimer -= Time.deltaTime;
@@ -95,7 +109,7 @@ namespace FallSevenRiseEight
             if (grounded && !wasGrounded && visual != null) visual.OnLand();
 
             // horizontal
-            float target = moveInput * moveSpeed;
+            float target = moveInput * moveSpeed + (grounded ? 0f : AirWind);
             float rate = grounded ? (Mathf.Abs(target) > 0.01f ? groundAccel : groundDecel) : airAccel;
             var v = Velocity;
             v.x = Mathf.MoveTowards(v.x, target, rate * Time.fixedDeltaTime);

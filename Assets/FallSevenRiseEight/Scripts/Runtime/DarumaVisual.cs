@@ -48,6 +48,15 @@ namespace FallSevenRiseEight
             if (Mathf.Abs(vel.x) > 0.05f) facing = Mathf.Sign(vel.x);
         }
 
+        /// <summary>Ending: paint the second eye. Replaces the idle face for the rest of the run.</summary>
+        public void CompleteSecondEye(Sprite idleWithBothEyes)
+        {
+            if (idleWithBothEyes != null) faceIdle = idleWithBothEyes;
+            happyTimer = 0f;
+            scale = new Vector2(1.15f, 0.85f);
+            SetExpression(DarumaExpression.Idle);
+        }
+
         public void OnJump() { scale = new Vector2(0.88f, 1.12f); }
         public void OnLand() { scale = new Vector2(1.12f, 0.88f); }
 

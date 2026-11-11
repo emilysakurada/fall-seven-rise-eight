@@ -8,10 +8,13 @@ namespace FallSevenRiseEight
     /// </summary>
     public class RepairableObstacle : MonoBehaviour
     {
+        [SerializeField, Tooltip("Unique id for this obstacle, e.g. S01_Bridge. Used in logs and by the section tools.")]
+        string repairId = "";
         [SerializeField] GameObject originalState;
         [SerializeField] GameObject repairedState;
         [SerializeField] GlowPulse repairGlow;
 
+        public string RepairId => repairId;
         public bool IsRepaired { get; private set; }
 
         void Awake()
@@ -25,6 +28,7 @@ namespace FallSevenRiseEight
             IsRepaired = true;
             ApplyState();
             if (repairGlow != null) repairGlow.Play();
+            Debug.Log("Fall Seven: repaired " + (string.IsNullOrEmpty(repairId) ? name : repairId));
         }
 
         void ApplyState()
@@ -40,5 +44,8 @@ namespace FallSevenRiseEight
             repairedState = repaired;
             repairGlow = glow;
         }
+
+        /// <summary>Used by the section tools to assign the obstacle's id.</summary>
+        public void SetRepairId(string id) => repairId = id;
     }
 }
