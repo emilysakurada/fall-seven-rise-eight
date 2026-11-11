@@ -18848,7 +18848,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 42
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -20158,6 +20158,70 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
+--- !u!1 &1941009211
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1941009213}
+  - component: {fileID: 1941009212}
+  m_Layer: 0
+  m_Name: Game_Audio
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1941009212
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1941009211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca40b467960154bc8adbdf91ae452b46, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FallSevenRiseEight.GameAudio
+  music: {fileID: 8300000, guid: 886069efb007f47148de53d1aace2dc7, type: 3}
+  musicVolume: 0.35
+  musicFadeSeconds: 1.5
+  duckDuringEnding: 0.3
+  jumpClips:
+  - {fileID: 8300000, guid: efb2932cd4c034a3a81c1374688e74e7, type: 3}
+  - {fileID: 8300000, guid: c1dee78eb306442db9ccf67d04057f62, type: 3}
+  - {fileID: 8300000, guid: e3a54b1041a3749288fff7e38f86557e, type: 3}
+  - {fileID: 8300000, guid: 9554c166025314703ab9d537a7e8ab6b, type: 3}
+  - {fileID: 8300000, guid: 8a73178fe7f6d45ca912039b01fa9c9b, type: 3}
+  - {fileID: 8300000, guid: 04ecf3755b7f84e15bb6aa93af631eb0, type: 3}
+  fallClips:
+  - {fileID: 8300000, guid: ccfb6f8763e424c929b01549c0909284, type: 3}
+  - {fileID: 8300000, guid: 138476e37b3c1421f9502029de2dbecc, type: 3}
+  - {fileID: 8300000, guid: 8b3f7d7bc8c924cd9989bbab685c8f60, type: 3}
+  respawnClip: {fileID: 8300000, guid: 02b289f49aa324a13a1644df593fe71f, type: 3}
+  jumpVolume: 0.45
+  fallVolume: 0.7
+  respawnVolume: 0.65
+  jumpPitchJitter: 0.05
+--- !u!4 &1941009213
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1941009211}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1950410797
 GameObject:
   m_ObjectHideFlags: 0
@@ -22181,3 +22245,4 @@ SceneRoots:
   - {fileID: 119792407}
   - {fileID: 870089873}
   - {fileID: 214357520}
+  - {fileID: 1941009213}
