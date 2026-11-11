@@ -68,6 +68,9 @@ namespace FallSevenRiseEight
         public void SetRespawn(Vector3 position) => respawnPosition = position;
         public Vector3 RespawnPosition => respawnPosition;
 
+        /// <summary>Raised when the daruma leaves the ground with a jump, starts a fall, and reappears at a checkpoint (used by GameAudio).</summary>
+        public event System.Action Jumped, Fell, Respawned;
+
         /// <summary>Horizontal wind (units/s) added to the daruma's target speed while airborne. 0 = no wind.</summary>
         public float AirWind { get; set; }
 
@@ -121,6 +124,7 @@ namespace FallSevenRiseEight
                 v.y = Mathf.Sqrt(2f * g * jumpHeight);
                 bufferTimer = 0f; coyoteTimer = 0f; jumping = true; grounded = false;
                 if (visual != null) visual.OnJump();
+                Jumped?.Invoke();
             }
 
             // heavier fall, capped speed
@@ -152,6 +156,7 @@ namespace FallSevenRiseEight
             jumping = false;
             moveInput = 0f;
             if (visual != null) visual.OnFall();
+            Fell?.Invoke();
 
             yield return new WaitForSeconds(fallDelay);
 
@@ -165,6 +170,7 @@ namespace FallSevenRiseEight
             rb.simulated = true;
             grounded = false;
             if (visual != null) visual.OnRise();
+            Respawned?.Invoke();
             dead = false;
         }
     }

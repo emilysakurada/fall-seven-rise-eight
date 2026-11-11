@@ -1,6 +1,6 @@
 # 七転び八起き — Full Level Guide (Sections 01–07 + Shrine)
 
-Branch: `feature/full-level` (from `feature/section-02`). Unity 6000.5, Input System, URP, WebGL-safe (no new packages).
+Branch: `main` (merged from `feature/full-level`). Unity 6000.5, Input System, URP, WebGL-safe (no new packages).
 
 ## Install into the existing scene
 
@@ -90,3 +90,17 @@ Reused existing art: stone modules, floating stone, underfill, pit shade, repair
 - The fallen trunk's painted top sits up to 5 cm below its collider near the cliff edge (not visible in play).
 - The ending's English text uses the built-in font; the Japanese title is an image, so it renders in WebGL without a CJK font.
 - With 16:9 framing assumed, the camera's right limit is computed for a 19.2-unit-wide view.
+
+## Audio
+
+Install with **Fall Seven ▸ Audio ▸ Install or Update Game Audio**, then save the scene. This adds one `Game_Audio` object; rerunning it replaces that object.
+
+| Trigger (PlayerController event) | Sound | Notes |
+|---|---|---|
+| Scene start | `Assets/Issho__Together__source_3264238.wav` | Loops, fades in over 1.5 s at volume 0.35, and drops to 30 % while the shrine bell rings |
+| `Jumped`: the moment the daruma leaves the ground | `Casual_Game_Jumps_source_2795776`, all 6 | Random, never the same clip twice in a row, ±5 % pitch |
+| `Fell`: the tumble starts (fall zone or kill height) | `Magical Game Fall 1, 3, 4` | Random |
+| `Respawned`: the daruma reappears at its checkpoint | `FallSevenRiseEight/Audio/sfx_respawn_rise.wav` | Made from `Magical Game Fall 5`: its first 0.75 s reversed so it rises, plus a short sparkle |
+
+Volumes are in the Inspector on `Game_Audio` (GameAudio). Import settings are set for WebGL: the music is Vorbis, compressed in memory and loaded in the background; the effects are mono and decoded on load. Browsers hold back all audio until the first key press or click, so music starts on the first input in a WebGL build.
+Record the licences for the music and sound packs before release (see GAME_DESIGN_DOCUMENT §asset provenance).
