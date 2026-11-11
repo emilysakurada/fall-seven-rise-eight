@@ -112,6 +112,7 @@ namespace FallSevenRiseEight.EditorTools
             }
             float levelEnd = BuildShrine(scene, exit);
             ApplyCameraAndBackdrop(scene, levelEnd);
+            EnvironmentArtInstaller.ReapplyIfInstalled(scene);   // the rebuilt shrine gets its art (and hidden placeholders) back
 
             Undo.CollapseUndoOperations(group);
             EditorSceneManager.MarkSceneDirty(scene);

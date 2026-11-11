@@ -39,6 +39,7 @@ namespace FallSevenRiseEight.EditorTools
 
         static Vector2 PivotFor(string f)
         {
+            if (EnvironmentArtManifest.TryGet(f, out var env)) return env.pivot;            // Art/Environment: see ENVIRONMENT_ART_SPEC.md
             if (f.StartsWith("spr_char_daruma")) return new Vector2(0.5f, 0f);        // base of the doll
             if (f.StartsWith("spr_plat_stone")) return new Vector2(0f, 0.95f);         // left end of the walk surface
             if (f.StartsWith("spr_plat_floating")) return new Vector2(0.5f, 0.85f);    // centre of the walk surface
