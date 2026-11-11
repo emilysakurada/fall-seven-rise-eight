@@ -44,19 +44,29 @@ ASSETS = {
     "sky_golden":     ("sky",    "BG_Sky_Golden",  None, {}),
 }
 TREE_CANVAS, TREE_GROUND = (900, 1000), 960
+CHOKE = 1                                                # matte choke in px (raised to 6 for 256 px previews)
 
 # ------------------------------------------------------------------ keying
-def key(img, bg, lo=24, hi=120):
+def key(img, bg, lo=24, hi=120, full_despill=False, choke=None):
     a = np.asarray(img.convert("RGB")).astype(np.float32)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     score = g - np.maximum(r, b) if bg == "green" else np.minimum(r, b) - g
     alpha = 1 - np.clip((score - lo) / (hi - lo), 0, 1)
-    soft = alpha < 0.98                                   # despill only the soft edge, never real green moss / pink blossom
+    # un-mix soft edge pixels: observed = alpha·colour + (1 − alpha)·key colour  →  recover the colour itself
+    keycol = np.array([0, 255, 0] if bg == "green" else [255, 0, 255], np.float32)
+    edge = (alpha > 0.04) & (alpha < 0.98)
+    for i, ch in enumerate((r, g, b)):
+        un = (ch - (1 - alpha) * keycol[i]) / np.maximum(alpha, 0.04)
+        ch[...] = np.where(edge, np.clip(un, 0, 255), ch)
+    soft = np.ones_like(alpha, bool) if full_despill else alpha < 0.98   # despill the soft edge (or everything, for art with no real green/magenta)
     if bg == "green":
         g = np.where(soft & (score > 0), np.maximum(r, b), g)
     else:
         s = np.clip(np.minimum(r, b) - g, 0, None)
         r = np.where(soft, r - s, r); b = np.where(soft, b - s, b)
+    for _ in range(CHOKE if choke is None else choke):  # shrink the matte to drop the compression fringe
+        p_ = np.pad(alpha, 1, mode="edge")
+        alpha = np.minimum.reduce([p_[1:-1, 1:-1], p_[:-2, 1:-1], p_[2:, 1:-1], p_[1:-1, :-2], p_[1:-1, 2:]])
     return Image.fromarray(np.dstack([r, g, b, alpha * 255]).clip(0, 255).astype(np.uint8), "RGBA")
 
 def bbox(im, thr=10):
@@ -98,13 +108,13 @@ def shift(m, dy):  # dy < 0 moves content up
 
 def make_trees(bare_img, canopies):
     W, H = TREE_CANVAS
-    bare = crop(key(bare_img, "green"))
+    bare = crop(key(bare_img, "green", full_despill=True, choke=1))        # bark is never green; keep the fine twigs
     s = min((W - 40) / bare.width, (TREE_GROUND - 40) / bare.height)
     bare = place(scaled(bare, s), W, H, ground=TREE_GROUND + 6)          # roots may sit a few px below the ground line
     x0, y0, x1, y1 = bbox(bare); tw, th = x1 - x0, y1 - y0
     out = {"Tree_Trunk": bare}
     for season, (img, bg) in canopies.items():
-        c = crop(key(img, bg)); c = scaled(c, tw * 1.04 / c.width)
+        c = crop(key(img, bg, full_despill=(season != "summer"))); c = scaled(c, tw * 1.04 / c.width)
         tree = bare.copy()
         tree.alpha_composite(c, (int((x0 + x1) / 2 - c.width / 2), int(y0 - 0.05 * th)))
         out["Tree_" + season.capitalize()] = tree
@@ -177,6 +187,7 @@ def review_sheet(out, path):
 
 # ------------------------------------------------------------------ main
 def main():
+    global CHOKE
     raw_dir, ref_dir, out_dir = sys.argv[1:4]; preview = "--preview" in sys.argv
     os.makedirs(out_dir, exist_ok=True)
     refs = {os.path.splitext(os.path.basename(p))[0]: Image.open(p) for p in glob.glob(os.path.join(ref_dir, "*.jpg"))}
@@ -187,14 +198,17 @@ def main():
         if k in found: src[k] = Image.open(found[k]); notes.append(f"  {k:15s} ← {os.path.basename(found[k])}")
         elif preview and k in refs:
             r = refs[k]; src[k] = r.resize((r.width * 4, r.height * 4), Image.LANCZOS); notes.append(f"  {k:15s} ← PREVIEW ONLY (256 px)")
+            src[k].info["preview"] = True
         else: notes.append(f"  {k:15s} ← missing")
     out = {}
     for k, (kind, name, bg, cfg) in ASSETS.items():
         if k not in src: continue
+        CHOKE = 6 if src[k].info.get("preview") else 1
         if kind == "object": out[name] = make_object(src[k], bg, cfg)
         elif kind == "sheet": out[name] = make_sheet(src[k], bg)
         elif kind == "sky": out[name] = make_sky(src[k])
     if "tree_bare" in src:
+        CHOKE = 6 if src["tree_bare"].info.get("preview") else 1
         canopies = {ASSETS[k][1]: (src[k], ASSETS[k][2]) for k in ("canopy_spring", "canopy_summer", "canopy_autumn") if k in src}
         out.update(make_trees(src["tree_bare"], canopies))
     for n, im in out.items(): im.save(os.path.join(out_dir, n + ".png"))
