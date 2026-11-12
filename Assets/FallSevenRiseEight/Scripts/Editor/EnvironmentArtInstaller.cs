@@ -47,6 +47,16 @@ namespace FallSevenRiseEight.EditorTools
             new Entry("Tree_Trunk",    "Trees", 900, 1000, 0.5f, 0.04f, -10, false),
             new Entry("Tree_Branches", "Trees", 900, 1000, 0.5f, 0.04f, -10, false),
             new Entry("Tree_Log",      "Trees", 1042, 195, 0.1165f, 0.6942f, -1, false),   // Section 04 fallen log; pivot = trunk base on the top (walkable) edge
+            // ---- path decor: no colliders, pivot = ground line (snap Y to the path top); prefabs in Prefabs/Decor
+            new Entry("Decor_Flowers_White", "Decor", 140, 80, 0.5f, 0.1f, 2, false),
+            new Entry("Decor_Flowers_Yellow", "Decor", 140, 80, 0.5f, 0.1f, 2, false),
+            new Entry("Decor_Flowers_Blue", "Decor", 140, 80, 0.5f, 0.1f, 2, false),
+            new Entry("Decor_Moss_Small", "Decor", 48, 28, 0.5f, 0.2143f, 2, false),
+            new Entry("Decor_Moss_Medium", "Decor", 96, 40, 0.5f, 0.2f, 2, false),
+            new Entry("Decor_Moss_Large", "Decor", 200, 44, 0.5f, 0.1818f, 2, false),
+            new Entry("Decor_Stone_Small", "Decor", 48, 32, 0.5f, 0.1875f, 2, false),
+            new Entry("Decor_Stone_Medium", "Decor", 88, 52, 0.5f, 0.1538f, 2, false),
+            new Entry("Decor_Stone_Large", "Decor", 160, 84, 0.5f, 0.1429f, 2, false),
             new Entry("Tree_Foreground_Spring", "Trees", 1400, 560, 0.5f, 1f, 30, true),  // hangs from the top of the frame
             new Entry("Tree_Foreground_Summer", "Trees", 1400, 560, 0.5f, 1f, 30, true),
             new Entry("Tree_Foreground_Autumn", "Trees", 1400, 560, 0.5f, 1f, 30, true),
