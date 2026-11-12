@@ -8,8 +8,8 @@ namespace FallSevenRiseEight
 {
     /// <summary>
     /// The shrine bell. Standing under it and pressing Interact (E / S / ↓ / Enter) plays the ending:
-    /// movement locks, the bell swings and rings eight times, the daruma's second eye is painted,
-    /// then the ending card shows the fall count and a Restart button (Restart reloads the scene,
+    /// movement locks, the bell swings and rings eight times, the daruma's second eye is painted with a burst of
+    /// golden sparks, a floating dialogue box explains the win (falls, 七転び八起き, the lucky seven), then the ending card shows the fall count and a Restart button (Restart reloads the scene,
     /// which resets every obstacle, checkpoint and the fall counter).
     /// Works with any number of falls.
     /// </summary>
@@ -31,6 +31,10 @@ namespace FallSevenRiseEight
         [Header("Daruma")]
         [SerializeField] Sprite faceBothEyes;
         [SerializeField] GlowPulse eyeGlow;
+        [Header("Completion celebration")]
+        [SerializeField] bool goldenSparks = true;
+        [SerializeField] bool showDialogue = true;
+        [SerializeField] string speakerName = "Daruma";
 
         PlayerController player;
         DarumaVisual visual;
@@ -95,18 +99,39 @@ namespace FallSevenRiseEight
             yield return new WaitForSeconds(0.7f);
 
             if (visual != null) visual.CompleteSecondEye(faceBothEyes);
+            var eye = player.transform.position + new Vector3(0.1f, 0.75f, 0f);
             if (eyeGlow != null)
             {
-                eyeGlow.transform.position = player.transform.position + new Vector3(0.1f, 0.75f, 0f);
+                eyeGlow.transform.position = eye;
                 eyeGlow.Play();
             }
-            yield return new WaitForSeconds(1.5f);
+            if (goldenSparks) GoldenSparks.Burst(eye);
+            yield return new WaitForSeconds(1.1f);
 
             int falls = GameState.Instance != null ? GameState.Instance.Falls : 0;
+            if (showDialogue)
+            {
+                var talk = CompletionDialogue.Show(player.transform, speakerName, DialoguePages(falls));
+                while (talk != null && !talk.Done) yield return null;
+                yield return new WaitForSeconds(0.2f);
+            }
             if (fallsText != null) fallsText.text = "Falls taken: " + falls;
             if (endingPanel != null) endingPanel.SetActive(true);
             if (restartButton != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(restartButton.gameObject);
             finished = true;
+        }
+
+        /// <summary>What the daruma says at the shrine. {falls} is the run's fall count.</summary>
+        static string[] DialoguePages(int falls)
+        {
+            string first = falls == 0
+                ? "I made it to the shrine without falling once! I rang the bell and filled in my other eye. My wish came true!"
+                : "Even though I fell " + falls + (falls == 1 ? " time" : " times") + ", I got back up every time. I made it to the shrine and filled in my other eye!";
+            string meaning = "Nana korobi ya oki: fall seven times, rise eight. A daruma always stands back up. You paint one eye when you make a wish, and the other when it comes true.";
+            string lucky = falls >= GameState.LuckyFalls
+                ? "Seven is a lucky number. My seventh fall mended every broken path, so my eighth try was the lucky one!"
+                : "Every fall mended the path that tripped me, and seven falls would have mended them all. Seven is lucky, so falling was never failing!";
+            return new[] { first, meaning, lucky };
         }
 
         public void Restart()
