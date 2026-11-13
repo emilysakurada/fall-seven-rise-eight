@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 namespace FallSevenRiseEight
@@ -55,6 +56,36 @@ namespace FallSevenRiseEight
             happyTimer = 0f;
             scale = new Vector2(1.15f, 0.85f);
             SetExpression(DarumaExpression.Idle);
+        }
+
+        /// <summary>
+        /// Ending: the second eye gently fills in. A temporary copy of the face with both eyes fades in on top of the
+        /// current face, then it becomes the idle face (with a small happy squash). Sprite assets are never changed;
+        /// reloading the scene (Restart) brings back the one-eyed face.
+        /// </summary>
+        public IEnumerator PaintSecondEye(Sprite idleWithBothEyes, float seconds)
+        {
+            happyTimer = 0f;
+            SetExpression(DarumaExpression.Idle);
+            if (face == null || idleWithBothEyes == null || seconds <= 0f) { CompleteSecondEye(idleWithBothEyes); yield break; }
+
+            var go = new GameObject("SecondEye (painting)");
+            go.transform.SetParent(face.transform, false);
+            var ink = go.AddComponent<SpriteRenderer>();
+            ink.sprite = idleWithBothEyes;
+            ink.flipX = face.flipX; ink.flipY = face.flipY;
+            ink.sortingLayerID = face.sortingLayerID;
+            ink.sortingOrder = face.sortingOrder + 1;
+            var c = face.color;
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+                ink.color = new Color(c.r, c.g, c.b, c.a * k);
+                if (current != DarumaExpression.Idle) SetExpression(DarumaExpression.Idle);
+                yield return null;
+            }
+            CompleteSecondEye(idleWithBothEyes);
+            Destroy(go);
         }
 
         public void OnJump() { scale = new Vector2(0.88f, 1.12f); }

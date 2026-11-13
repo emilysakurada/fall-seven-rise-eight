@@ -79,7 +79,7 @@ namespace FallSevenRiseEight
         void Update()
         {
             if (music == null) return;
-            bool ending = player != null && player.ControlLocked;          // the shrine ending locks the daruma
+            bool ending = player != null && player.ControlLocked && !StoryFlow.IntroPlaying;   // the shrine ending locks the daruma (the title / opening do too, but keep the music up)
             float target = musicVolume * (ending ? duckDuringEnding : 1f);
             float rate = musicVolume / Mathf.Max(0.05f, musicFadeSeconds);
             musicSource.volume = Mathf.MoveTowards(musicSource.volume, target, rate * Time.unscaledDeltaTime);

@@ -8,8 +8,8 @@ namespace FallSevenRiseEight
 {
     /// <summary>
     /// The shrine bell. Standing under it and pressing Interact (E / S / ↓ / Enter) plays the ending:
-    /// movement locks, the bell swings and rings eight times, the daruma's second eye is painted with a burst of
-    /// golden sparks, a floating dialogue box explains the win (falls, 七転び八起き, the lucky seven), then the ending card shows the fall count and a Restart button (Restart reloads the scene,
+    /// movement locks, the bell swings and rings eight times, the daruma speaks (page 1, from the fall count), its second
+    /// eye gently fills in with a glow and golden sparks, it speaks again (page 2), then the ending card shows the fall count and a Restart button (Restart reloads the scene,
     /// which resets every obstacle, checkpoint and the fall counter).
     /// Works with any number of falls.
     /// </summary>
@@ -42,6 +42,7 @@ namespace FallSevenRiseEight
         float angle, angularVelocity;
 
         public bool Finished => finished;
+        public Button RestartButtonRef => restartButton;
 
         public void Configure(Transform bellPivot, AudioSource source, AudioClip[] clips, Rect zone,
                               GameObject promptUI, GameObject panel, Text falls, Button restart, Sprite bothEyes, GlowPulse glow)
@@ -71,7 +72,7 @@ namespace FallSevenRiseEight
 
             if (finished)
             {
-                if (InputReader.InteractPressed()) Restart();      // keyboard / gamepad restart
+                if (InputReader.InteractPressed() && !StoryFlow.MenuOpen && !OtherButtonSelected()) Restart();   // keyboard / gamepad restart
                 return;
             }
             if (started || player == null) return;
@@ -98,40 +99,64 @@ namespace FallSevenRiseEight
             }
             yield return new WaitForSeconds(0.7f);
 
-            if (visual != null) visual.CompleteSecondEye(faceBothEyes);
+            int falls = GameState.Instance != null ? GameState.Instance.Falls : 0;
+
+            // page 1 — celebrate the journey
+            if (showDialogue)
+            {
+                var talk = DarumaDialogue.Show(player.transform, speakerName, EndingPageOne(falls));
+                while (talk != null && !talk.Done) yield return null;
+                yield return new WaitForSeconds(0.15f);
+            }
+
+            // the second eye fills in (gentle fade, glow and golden sparks)
             var eye = player.transform.position + new Vector3(0.1f, 0.75f, 0f);
+            if (visual != null) StartCoroutine(visual.PaintSecondEye(faceBothEyes, EyePaintSeconds));
+            yield return new WaitForSeconds(EyePaintSeconds * 0.55f);
             if (eyeGlow != null)
             {
                 eyeGlow.transform.position = eye;
                 eyeGlow.Play();
             }
             if (goldenSparks) GoldenSparks.Burst(eye);
-            yield return new WaitForSeconds(1.1f);
+            yield return new WaitForSeconds(EyePaintSeconds * 0.45f + 0.9f);
 
-            int falls = GameState.Instance != null ? GameState.Instance.Falls : 0;
+            // page 2 — reinforce the message
             if (showDialogue)
             {
-                var talk = CompletionDialogue.Show(player.transform, speakerName, DialoguePages(falls));
+                var talk = DarumaDialogue.Show(player.transform, speakerName, EndingPageTwo(falls));
                 while (talk != null && !talk.Done) yield return null;
                 yield return new WaitForSeconds(0.2f);
             }
+
             if (fallsText != null) fallsText.text = "Falls taken: " + falls;
             if (endingPanel != null) endingPanel.SetActive(true);
             if (restartButton != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(restartButton.gameObject);
             finished = true;
         }
 
-        /// <summary>What the daruma says at the shrine. {falls} is the run's fall count.</summary>
-        static string[] DialoguePages(int falls)
+        const float EyePaintSeconds = 1.4f;
+
+        /// <summary>Ending page 1, from the real fall count (0 / 1 / many).</summary>
+        public static string EndingPageOne(int falls)
         {
-            string first = falls == 0
-                ? "I made it to the shrine without falling once! I rang the bell and filled in my other eye. My wish came true!"
-                : "Even though I fell " + falls + (falls == 1 ? " time" : " times") + ", I got back up every time. I made it to the shrine and filled in my other eye!";
-            string meaning = "Nana korobi ya oki: fall seven times, rise eight. A daruma always stands back up. You paint one eye when you make a wish, and the other when it comes true.";
-            string lucky = falls >= GameState.LuckyFalls
-                ? "Seven is a lucky number. My seventh fall mended every broken path, so my eighth try was the lucky one!"
-                : "Every fall mended the path that tripped me, and seven falls would have mended them all. Seven is lucky, so falling was never failing!";
-            return new[] { first, meaning, lucky };
+            if (falls <= 0) return "I made it without falling! My wish came true, and now I can paint my other eye!";
+            if (falls == 1) return "I fell 1 time, but I kept getting back up. I made it! My wish came true!";
+            return "I fell " + falls + " times, but I kept getting back up. I made it! My wish came true!";
+        }
+
+        /// <summary>Ending page 2: seven or more falls means every path was mended.</summary>
+        public static string EndingPageTwo(int falls)
+        {
+            return falls >= GameState.LuckyFalls
+                ? "Seven falls, eight rises. Every broken path is whole again. I'm glad I kept going!"
+                : "Every fall helped me find a new way forward. I'm glad I kept going!";
+        }
+
+        bool OtherButtonSelected()
+        {
+            var sel = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            return sel != null && sel.GetComponent<Button>() != null && (restartButton == null || sel != restartButton.gameObject);
         }
 
         public void Restart()
