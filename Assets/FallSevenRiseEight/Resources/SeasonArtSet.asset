@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2d12ba41a30a4831909ebcda0a43280, type: 3}
+  m_Name: SeasonArtSet
+  m_EditorClassIdentifier: Assembly-CSharp::FallSevenRiseEight.SeasonArtSet
+  weatherPetals: {fileID: 2800000, guid: 4522482c7833c40ac955059757a32905, type: 3}
+  weatherRain: {fileID: 2800000, guid: 58683a46259a94f74bcf8f6a1da8233f, type: 3}
+  weatherLeaves: {fileID: 2800000, guid: e18257a37297d47f5857fd3b27d1e72e, type: 3}
+  weatherSnow: {fileID: 2800000, guid: a9bfa191c53d04a4ebf7b79b335bbd49, type: 3}
+  weatherGolden: {fileID: 2800000, guid: 664e7a39a7a7e47a9b6ac239bab0fb82, type: 3}
+  fxPetal: {fileID: 2800000, guid: e03f387c007ce4d85a5d5a5f715d0d4e, type: 3}
+  fxRain: {fileID: 2800000, guid: 9502cc72f02a44e3e85e3ec692226dd0, type: 3}
+  fxLeaf: {fileID: 2800000, guid: a842f94352f6d423ab5618e9660a359a, type: 3}
+  fxSnow: {fileID: 2800000, guid: 5dd90c3d779374a91b4f9b78ccbe07f9, type: 3}
+  skySpring: {fileID: 21300000, guid: 46c99cde6849b456bae237f1bb20a607, type: 3}
+  skyRain: {fileID: 21300000, guid: 2f32f2a80145844d298aef7b3e7bb680, type: 3}
+  skyAutumn: {fileID: 21300000, guid: c5ac24a1fc2db41739dee02bbf5a3c47, type: 3}
+  skyWinter: {fileID: 21300000, guid: d95a880a7ac6541a69502536d23324ab, type: 3}
+  skyGolden: {fileID: 21300000, guid: c1712b2333913433a883834c7f83782d, type: 3}
+  treeSpring: {fileID: 21300000, guid: 5e7bd37647e0946338ce6137b34fe6ea, type: 3}
+  treeSummer: {fileID: 21300000, guid: c949abd844af74f308c6be3d40b941af, type: 3}
+  treeAutumn: {fileID: 21300000, guid: 6b82dec4e57144a31aee2446f36c4b83, type: 3}
+  treeWinter: {fileID: 21300000, guid: a3c5eea5519734c0697952fab1374f34, type: 3}
+  particleShader: {fileID: 4800000, guid: 13c02b14c4d048fa9653293d54f6e0e1, type: 3}
