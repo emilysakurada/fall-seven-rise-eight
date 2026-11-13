@@ -110,6 +110,8 @@ namespace FallSevenRiseEight
         {
             foreach (var c in FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (c.isRootCanvas && c.renderMode != RenderMode.WorldSpace && (hud == null || c.name == "HUD")) hud = c;
+            // the HUD canvas was built without a GraphicRaycaster, so its buttons ignored the mouse (Enter still worked)
+            if (hud != null && hud.GetComponent<GraphicRaycaster>() == null) hud.gameObject.AddComponent<GraphicRaycaster>();
             var shrine = FindFirstObjectByType<ShrineEnding>(FindObjectsInactive.Include);
             if (shrine != null) template = shrine.RestartButtonRef;
             if (template == null && hud != null)
